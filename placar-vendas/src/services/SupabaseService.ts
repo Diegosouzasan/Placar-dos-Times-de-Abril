@@ -260,7 +260,7 @@ export async function resetDailySales(category: string) {
 }
 
 // Control Actions
-export async function updateSellerSales(sellerId: number, newDaySales: number) {
+export async function updateSellerSales(sellerId: number, newDaySales: number, previous: number) {
   // To handle the weekly accumulation, we first need the current values
   const { data: seller, error: fetchError } = await supabase
     .from("sellers")
@@ -275,8 +275,23 @@ export async function updateSellerSales(sellerId: number, newDaySales: number) {
 
   // The difference between the new input and the current day sales 
   // is what should be added/subtracted from the weekly total.
+  const conflict = 'Outro lançamento alterou este vendedor. Confira o novo total e salve novamente.';
   const diff = newDaySales - currentDaySales;
   if (diff === 0) return;
+  if (currentDaySales !== previous) throw new Error(conflict);
+  const result = await supabase.rpc('registrar_venda_placar', {
+    p_vendedor: sellerId, p_diario: newDaySales,
+    p_anterior: seller.total_sales, p_semanal: seller.weekly_sales,
+  });
+  if (!result.error) {
+    if (result.data !== true) throw new Error(conflict);
+    return;
+  }
+  // Somente instalações que ainda não têm a função usam o fluxo anterior.
+  // Uma resposta perdida pode já ter sido confirmada pelo banco.
+  if (result.error.code !== 'PGRST202') {
+    throw new Error('Não foi possível confirmar a venda. Confira o total atualizado antes de tentar novamente.');
+  }
   const newWeeklySales = currentWeeklySales + diff;
 
   let change = supabase
@@ -290,7 +305,7 @@ export async function updateSellerSales(sellerId: number, newDaySales: number) {
   change = seller.weekly_sales == null ? change.is("weekly_sales", null) : change.eq("weekly_sales", seller.weekly_sales);
   const { data: changed, error } = await change.select('id').maybeSingle();
   if (error) throw error;
-  if (!changed) throw new Error('Outro lançamento alterou este vendedor. Confira o novo total e salve novamente.');
+  if (!changed) throw new Error(conflict);
 
   const { error: historyError } = await supabase.from("sales_history").insert({
       seller_id: sellerId,

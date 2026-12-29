@@ -14,6 +14,9 @@ import { ScoreboardTitle, ScoreboardLogo } from "./components/ScoreboardBrand";
 import { useRecessoDisplay } from "./services/useRecessoDisplay";
 import { RecessoDisplay } from "./components/RecessoDisplay";
 import { isRecessoDestination } from "./services/recesso";
+import { useAtiva } from "./services/useAtiva";
+import { isAtivaDestination } from "./services/ativa";
+import { AtivaBoard, AtivaDemo } from "./components/AtivaBoard";
 
 function subscribeRoute(update: () => void) {
   window.addEventListener('hashchange', update);
@@ -25,6 +28,8 @@ function App() {
   const category = route[1] === 'inss' ? 'INSS' : route[1] === 'clt' ? 'CLT' : null;
   const isAdmin = Boolean(category && route[2] === 'admin');
   const isRecesso = route[1] === 'meta-recesso';
+  const isAtiva = route[1] === 'meta-recesso-ativa';
+  const isDemo = import.meta.env.DEV && isAtiva && route[2] === 'demo';
   const [data, setData] = useState<DashboardData>({ teams: [], winningTeam: null });
   const [celebratingSeller, setCelebratingSeller] = useState<RankedSeller | null>(null);
   const [celebrating300k, setCelebrating300k] = useState<Team300kCelebration | null>(null);
@@ -32,7 +37,9 @@ function App() {
   const [tempTvName, setTempTvName] = useState("");
   const [now, setNow] = useState(new Date());
   const [isAudioEnabled, setIsAudioEnabled] = useState(false);
-  const campaign = useRecessoDisplay(isRecesso || (category === 'INSS' && !isAdmin));
+  const ativa = useAtiva(!isDemo && !isAdmin && Boolean(category || isAtiva || isRecesso), tvName);
+  const showingAtiva = isAtiva || Boolean(!isAdmin && (category || isRecesso) && isAtivaDestination(ativa.goal, tvName));
+  const campaign = useRecessoDisplay(!showingAtiva && (isRecesso || (category === 'INSS' && !isAdmin)));
   const showingCampaign = isRecesso || Boolean(category === 'INSS' && !isAdmin && campaign.snapshot &&
     isRecessoDestination(campaign.snapshot, category, tvName));
   
@@ -57,7 +64,7 @@ function App() {
 
   // Busca inicial e Realtime
   useEffect(() => {
-    if (!category || isAdmin || showingCampaign) return;
+    if (!category || isAdmin || showingCampaign || showingAtiva) return;
 
     let closed = false;
     let channel: any;
@@ -91,6 +98,7 @@ function App() {
     channel = supabase
       .channel(`dashboard-realtime-${category}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'sellers' }, async (payload: any) => {
+        if (closed) return;
         // Disparo imediato do áudio (antes do re-fetch para ser mais responsivo)
         if (payload.eventType === 'UPDATE' || payload.eventType === 'INSERT') {
            const updatedSeller = payload.new;
@@ -123,6 +131,7 @@ function App() {
         }
 
         const newData = await fetchPlacarData(category);
+        if (closed) return;
         categoryTeamIdsRef.current = new Set(newData.teams.map(t => t.id));
 
         // ── Reset celebrações de vendedores cujas vendas caíram abaixo da meta ──
@@ -187,7 +196,7 @@ function App() {
         supabase.removeChannel(channel);
       }
     };
-  }, [category, isAdmin, showingCampaign]);
+  }, [category, isAdmin, showingCampaign, showingAtiva]);
 
   // Timer para o ciclo das Metas Avulsas
   useEffect(() => {
@@ -198,6 +207,9 @@ function App() {
     return () => clearInterval(timer);
   }, [isAdmin]);
 
+  if (isDemo) return <AtivaDemo />;
+  if (showingAtiva) return <AtivaBoard {...ativa} tvName={tvName} audioEnabled={isAudioEnabled} onAudioEnabled={setIsAudioEnabled}
+    admin={category ? '#/' + category.toLowerCase() + '/admin' : undefined} />;
   if (showingCampaign) return <RecessoDisplay {...campaign} />;
   if (route[1] === 'reports') return <Reports onBack={() => window.location.hash = '#/'} />;
   if (!category) {

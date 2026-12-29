@@ -21,6 +21,8 @@ import {
 import { Plus, Trash2, Users, ArrowLeftRight, X, Zap, Monitor, CheckCircle2, RotateCcw, Upload, Image as ImageIcon, ChevronLeft, Edit3, ChevronDown, Minus, BarChart, Clock, Save } from 'lucide-react';
 import Reports from './Reports';
 import RecessoCampaignControls from './RecessoCampaignControls';
+import AtivaControls from './AtivaControls';
+import { parseAmount, reais } from '../services/ativa';
 
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -29,6 +31,19 @@ interface ControllerProps {
 }
 
 import { WheelPicker } from './WheelPicker';
+
+function fallbackSellerPhoto(image: HTMLImageElement, name: string) {
+  if (image.src.startsWith('data:')) return;
+  const local = new URL('/img/' + encodeURIComponent(name.split(' ')[0]) + '.png', document.baseURI).href;
+  if (image.src !== local) {
+    image.src = local;
+    return;
+  }
+  const initial = name.match(/\p{L}/u)?.[0].toUpperCase() ?? '?';
+  image.src = 'data:image/svg+xml,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#18453e"/><text x="20" y="27" text-anchor="middle" fill="#cffdf1" font-family="sans-serif" font-size="20">${initial}</text></svg>`
+  );
+}
 
 export default function Controller({ category }: ControllerProps) {
   const [data, setData] = useState<DashboardData | null>(null);
@@ -40,7 +55,7 @@ export default function Controller({ category }: ControllerProps) {
   const [isCustomTv, setIsCustomTv] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [editingSellerGoal, setEditingSellerGoal] = useState<number | null>(null);
-  const [editingSeller, setEditingSeller] = useState<number | null>(null);
+  const [editingSeller, setEditingSeller] = useState<{ id: number, previous: number } | null>(null);
   const [newValue, setNewValue] = useState("");
   const [showReports, setShowReports] = useState(false);
   const [resettingDaily, setResettingDaily] = useState(false);
@@ -331,16 +346,27 @@ export default function Controller({ category }: ControllerProps) {
     }
   }
 
+  function editSales(seller: { id: number, sales: number }) {
+    setEditingSeller({ id: seller.id, previous: seller.sales });
+    setNewValue(seller.sales > 0 ? reais(Math.round(seller.sales * 100)) : '');
+  }
+
   async function handleUpdateSales(sellerId: number) {
+    if (!editingSeller || editingSeller.id !== sellerId) return;
+    const cents = parseAmount(newValue);
+    if (cents === null) {
+      alert('Informe o total do dia em reais, como 1.250,50. Para zerar, digite 0.');
+      return;
+    }
     try {
-      const numericValue = sanitizeNumber(newValue);
-      await updateSellerSales(sellerId, numericValue);
+      await updateSellerSales(sellerId, cents / 100, editingSeller.previous);
       setEditingSeller(null);
       setNewValue("");
       await loadData();
     } catch (error) {
       console.error("Erro ao atualizar vendas:", error);
       const reason = error instanceof Error ? error.message : 'Não foi possível atualizar o valor.';
+      setEditingSeller(null);
       await loadData();
       alert(reason);
     }
@@ -550,6 +576,8 @@ export default function Controller({ category }: ControllerProps) {
           </button>
         </div>
       </header>
+
+      <AtivaControls localTvs={[...(overlayData.registeredTvs || []), ...(data?.teams.map(team => team.teamName) || [])]} />
 
       {category === 'INSS' && (
         <div className="max-w-[1400px] mx-auto mb-8">
@@ -1178,21 +1206,7 @@ export default function Controller({ category }: ControllerProps) {
                               src={seller.photoUrl} 
                               className="w-10 h-10 rounded-xl object-cover border border-black/10" 
                               alt="" 
-                              onError={(e) => {
-                                const img = e.currentTarget;
-                                if (img.src.includes('ui-avatars')) return;
-                                
-                                // Tentar imagem local pelo primeiro nome
-                                const firstName = seller.name.split(' ')[0];
-                                const localPath = `/img/${firstName}.png`;
-                                
-                                if (img.src !== localPath) {
-                                  img.src = localPath;
-                                } else {
-                                  // Fallback final para avatar
-                                  img.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(seller.name)}&background=3b82f6&color=fff`;
-                                }
-                              }}
+                              onError={event => fallbackSellerPhoto(event.currentTarget, seller.name)}
                             />
                             <span className="font-bold text-sm truncate">{seller.name}</span>
                           </button>
@@ -1285,17 +1299,7 @@ export default function Controller({ category }: ControllerProps) {
                                   src={seller.photoUrl} 
                                   className="w-10 h-10 rounded-xl object-cover border border-amber-500/20" 
                                   alt="" 
-                                  onError={(e) => {
-                                    const img = e.currentTarget;
-                                    if (img.src.includes('ui-avatars')) return;
-                                    const firstName = seller.name.split(' ')[0];
-                                    const localPath = `/img/${firstName}.png`;
-                                    if (img.src !== localPath) {
-                                      img.src = localPath;
-                                    } else {
-                                      img.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(seller.name)}&background=f59e0b&color=fff`;
-                                    }
-                                  }}
+                                  onError={event => fallbackSellerPhoto(event.currentTarget, seller.name)}
                                 />
                                 <div className="truncate">
                                   <p className="font-bold text-sm truncate">{seller.name}</p>
@@ -1305,7 +1309,7 @@ export default function Controller({ category }: ControllerProps) {
                                 </div>
                               </div>
                               <div className="flex items-center gap-2">
-                                {editingSeller === seller.id ? (
+                                {editingSeller?.id === seller.id ? (
                                   <div className="flex items-center gap-1">
                                      <input autoFocus type="text" value={newValue} onChange={(e) => setNewValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') handleUpdateSales(seller.id); }} className="bg-[#0d0d0d] border border-amber-500/50 rounded-lg p-1.5 w-24 text-xs font-bold text-amber-100 outline-none text-right" />
                                      <button onClick={() => handleUpdateSales(seller.id)} className="p-1.5 bg-emerald-600 rounded-lg hover:bg-emerald-500"><Save className="w-3 h-3 text-white" /></button>
@@ -1332,7 +1336,7 @@ export default function Controller({ category }: ControllerProps) {
                                         {overlayData.sellerGoals?.[seller.id] ? `${(overlayData.sellerGoals[seller.id]/1000).toFixed(0)}k` : 'Meta'}
                                       </button>
                                     )}
-                                    <button onClick={() => { setEditingSeller(seller.id); setNewValue(seller.sales > 0 ? seller.sales.toString() : ""); }} className="p-2 bg-amber-500/10 rounded-lg text-amber-500 hover:bg-amber-500/20 transition-all"><Plus className="w-4 h-4" /></button>
+                                    <button onClick={() => editSales(seller)} aria-label={'Editar vendas de ' + seller.name} className="p-2 bg-amber-500/10 rounded-lg text-amber-500 hover:bg-amber-500/20 transition-all"><Plus className="w-4 h-4" /></button>
                                     {/* Lunch Break Timer Button - Hybrid INSS */}
                                     {activeBreaks[seller.id] ? (
                                       <button
@@ -1412,17 +1416,7 @@ export default function Controller({ category }: ControllerProps) {
                                   src={seller.photoUrl} 
                                   className="w-10 h-10 rounded-xl object-cover border border-emerald-500/20" 
                                   alt="" 
-                                  onError={(e) => {
-                                    const img = e.currentTarget;
-                                    if (img.src.includes('ui-avatars')) return;
-                                    const firstName = seller.name.split(' ')[0];
-                                    const localPath = `/img/${firstName}.png`;
-                                    if (img.src !== localPath) {
-                                      img.src = localPath;
-                                    } else {
-                                      img.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(seller.name)}&background=10b981&color=fff`;
-                                    }
-                                  }}
+                                  onError={event => fallbackSellerPhoto(event.currentTarget, seller.name)}
                                 />
                                 <div className="truncate">
                                   <p className="font-bold text-sm truncate">{seller.name}</p>
@@ -1432,7 +1426,7 @@ export default function Controller({ category }: ControllerProps) {
                                 </div>
                               </div>
                               <div className="flex items-center gap-2">
-                                {editingSeller === seller.id ? (
+                                {editingSeller?.id === seller.id ? (
                                   <div className="flex items-center gap-1">
                                      <input autoFocus type="text" value={newValue} onChange={(e) => setNewValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') handleUpdateSales(seller.id); }} className="bg-[#0d0d0d] border border-emerald-500/50 rounded-lg p-1.5 w-24 text-xs font-bold text-emerald-100 outline-none text-right" />
                                      <button onClick={() => handleUpdateSales(seller.id)} className="p-1.5 bg-emerald-600 rounded-lg hover:bg-emerald-500"><Save className="w-3 h-3 text-white" /></button>
@@ -1459,7 +1453,7 @@ export default function Controller({ category }: ControllerProps) {
                                         {overlayData.sellerGoals?.[seller.id] ? `${(overlayData.sellerGoals[seller.id]/1000).toFixed(0)}k` : 'Meta'}
                                       </button>
                                     )}
-                                    <button onClick={() => { setEditingSeller(seller.id); setNewValue(seller.sales > 0 ? seller.sales.toString() : ""); }} className="p-2 bg-emerald-500/10 rounded-lg text-emerald-500 hover:bg-emerald-500/20 transition-all"><Plus className="w-4 h-4" /></button>
+                                    <button onClick={() => editSales(seller)} aria-label={'Editar vendas de ' + seller.name} className="p-2 bg-emerald-500/10 rounded-lg text-emerald-500 hover:bg-emerald-500/20 transition-all"><Plus className="w-4 h-4" /></button>
                                     {/* Lunch Break Timer Button - Hybrid CLT */}
                                     {activeBreaks[seller.id] ? (
                                       <button
@@ -1509,19 +1503,7 @@ export default function Controller({ category }: ControllerProps) {
                                 src={seller.photoUrl} 
                                 alt={seller.name} 
                                 className="w-10 h-10 rounded-xl object-cover border border-white/10" 
-                                onError={(e) => {
-                                  const img = e.currentTarget;
-                                  if (img.src.includes('ui-avatars')) return;
-                                  
-                                  const firstName = seller.name.split(' ')[0];
-                                  const localPath = `/img/${firstName}.png`;
-                                  
-                                  if (img.src !== localPath) {
-                                    img.src = localPath;
-                                  } else {
-                                    img.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(seller.name)}&background=3f3f46&color=fff`;
-                                  }
-                                }} 
+                                onError={event => fallbackSellerPhoto(event.currentTarget, seller.name)}
                               />
                               <div>
                                 <p className="font-bold text-sm">{seller.name}</p>
@@ -1533,7 +1515,7 @@ export default function Controller({ category }: ControllerProps) {
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
-                               {editingSeller === seller.id ? (
+                               {editingSeller?.id === seller.id ? (
                                   <div className="flex items-center gap-1">
                                      <input autoFocus type="text" value={newValue} onChange={(e) => setNewValue(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') handleUpdateSales(seller.id); }} className="bg-[#0d0d0d] border border-blue-500/50 rounded-lg p-1.5 w-24 text-xs font-bold text-blue-100 outline-none text-right" />
                                      <button onClick={() => handleUpdateSales(seller.id)} className="p-1.5 bg-emerald-600 rounded-lg hover:bg-emerald-500"><Save className="w-3 h-3 text-white" /></button>
@@ -1560,7 +1542,7 @@ export default function Controller({ category }: ControllerProps) {
                                           <span className="text-[10px] font-black">{overlayData.sellerGoals?.[seller.id] ? `${(overlayData.sellerGoals[seller.id]/1000).toFixed(0)}k` : 'Meta'}</span>
                                        </button>
                                      )}
-                                    <button onClick={() => { setEditingSeller(seller.id); setNewValue(seller.sales > 0 ? seller.sales.toString() : ""); }} className="p-2 hover:bg-white/5 rounded-xl text-blue-400" ><Plus className="w-4 h-4" /></button>
+                                    <button onClick={() => editSales(seller)} aria-label={'Editar vendas de ' + seller.name} className="p-2 hover:bg-white/5 rounded-xl text-blue-400" ><Plus className="w-4 h-4" /></button>
                                     {/* Lunch Break Timer Button */}
                                     {activeBreaks[seller.id] ? (
                                       <button

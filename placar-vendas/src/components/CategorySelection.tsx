@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { BarChart3, ChevronRight, Flag } from "lucide-react";
+import { BarChart3, ChevronRight, Flag, Timer } from "lucide-react";
 
 interface CategorySelectionProps {
   onSelect: (category: 'INSS' | 'CLT') => void;
@@ -66,6 +66,10 @@ export function CategorySelection({ onSelect, onOpenReports }: CategorySelection
         transition={{ delay: 0.5 }}
         className="mt-8 mb-14 z-10 flex flex-wrap justify-center gap-3"
       >
+        <a href="#/meta-recesso-ativa" className="inline-flex items-center gap-4 px-7 py-4 rounded-[2rem] border border-teal-400/30 bg-teal-400/10 hover:bg-teal-400/20 focus-visible:outline-teal-300">
+          <Timer aria-hidden="true" className="w-6 h-6 text-teal-300" />
+          <span className="text-left"><strong className="block uppercase">Meta Recesso Ativa</strong><span className="text-sm text-zinc-400">Contagem de INSS e CLT</span></span>
+        </a>
         <a href="#/meta-recesso" className="inline-flex items-center gap-4 px-7 py-4 rounded-[2rem] border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 focus-visible:outline-emerald-400">
           <Flag aria-hidden="true" className="w-6 h-6 text-emerald-400" />
           <span className="text-left"><strong className="block uppercase">Meta Recesso</strong><span className="text-sm text-zinc-400">Campanha do INSS</span></span>

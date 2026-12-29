@@ -1,10 +1,16 @@
 # Placar de Vendas
 
+## Meta Recesso Ativa — contagem de INSS e CLT
+
+**Execute [supabase-recesso-ativa-setup.sql](./supabase-recesso-ativa-setup.sql) uma vez no Supabase do placar, inclusive ao atualizar a versão anterior.** A atualização preserva a rodada atual. Em **Valor total da meta**, informe o objetivo de 100%. Em **Valor da meta conjunta**, confira quanto falta hoje e clique em **Atualizar meta** sem encerrar a rodada. Veja o [guia da Meta Recesso Ativa](./META-RECESSO-ATIVA.md).
+
+O painel compartilhado fica em `/#/inss/admin` e `/#/clt/admin`. A demonstração em `/#/meta-recesso-ativa/demo` está disponível no servidor de desenvolvimento. O build de hospedagem exclui a simulação. Os testes da contagem rodam com `node --test server/ativa.test.ts` no Node.js 24.
+
 ## Iniciar a aplicação
 
 Na pasta `placar-vendas`, use **Node.js 24** e execute `npm ci` na primeira instalação. `npm start` compila a aplicação e inicia o servidor local de pré-visualização com a API da Meta Recesso. Para desenvolvimento, use `npm run dev`. O terminal informa o endereço escolhido.
 
-A campanha precisa de um processo Node ativo no computador que serve o placar. Todas as telas devem usar o mesmo servidor para compartilhar dados. A API consulta o histórico do INSS e grava lançamentos, ajustes, composição das equipes e destinos das TVs em `.recesso/campaign.sqlite`. A pasta do banco é privada e fica fora do Git. Ao mover o servidor, pare o processo e preserve a pasta inteira. A variável de ambiente `RECESSO_DB_PATH` permite usar um arquivo SQLite persistente em outro diretório do host. As telas devem usar uma URL acessível na rede da empresa conforme a configuração da instalação.
+As telas atuais consultam o mesmo projeto Supabase. Para a hospedagem estática da nova contagem basta servir o conteúdo de `dist` após executar o SQL. Quem ainda utiliza a antiga API local `/api/recesso` deve manter o processo Node ativo e preservar a pasta privada `.recesso` ao mover a instalação. A variável `RECESSO_DB_PATH` permite configurar o arquivo SQLite dessa API.
 
 Os testes de cálculo e persistência rodam com `node --test server/recesso-store.test.ts server/recesso-source.test.ts`. Para testar uma instância isolada, defina `RECESSO_DISABLE_SYNC=1` e informe um arquivo temporário em `RECESSO_DB_PATH`.
 
@@ -21,11 +27,11 @@ Um saldo anterior já cadastrado é preservado: ele não absorve mais a diferen�
 
 Se outra pessoa alterar o mesmo dia, o formulário pede para reabrir com o valor atualizado. Reenviar a mesma operação não duplica o ajuste. O painel permanece compartilhado, sem login individual; cada líder utiliza a seção do próprio time.
 
-### Supabase e armazenamento
+### Supabase e armazenamento do modo antigo com SQLite
 
-**Não é necessário executar SQL, criar tabelas ou alterar políticas no Supabase para esta mudança.** Os ajustes são gravados pela API Node em `.recesso/campaign.sqlite`, inclusive o saldo preservado, na mesma transação do valor corrigido. O schema local é preparado automaticamente. As correções da Meta Recesso não reescrevem as vendas individuais do INSS ou seus relatórios no Supabase.
+As instruções de SQLite referem-se à API local antiga. A tela atual da campanha do INSS usa as tabelas de `supabase-recesso-setup.sql`. A nova contagem conjunta usa o script próprio indicado no início deste documento.
 
-A integração existente continua lendo `teams`, `sellers` e `sales_history` para importar a composição e as vendas do INSS. Mantenha o processo Node ativo, preserve a pasta `.recesso` ao mover ou atualizar a instalação e use o mesmo endereço de servidor em todos os painéis e TVs. Abrir cópias independentes do projeto cria bases locais separadas; publicar apenas os arquivos estáticos não disponibiliza a API da campanha.
+A integração existente continua lendo `teams`, `sellers` e `sales_history` para importar a composição e as vendas do INSS.
 
 ## React + TypeScript + Vite
 

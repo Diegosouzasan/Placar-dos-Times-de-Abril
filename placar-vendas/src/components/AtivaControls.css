@@ -1,0 +1,71 @@
+.ativa-admin {
+  --mint: #0de8d2;
+  max-width: 1400px;
+  margin: 0 auto 1.5rem;
+  padding: 1.45rem 1.6rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(790px, 2.15fr);
+  align-items: center;
+  gap: 1.15rem 2rem;
+  border-radius: 1rem;
+  background: radial-gradient(ellipse at 0 0, #0b373455, transparent 60%), #111414;
+  border: 1px solid #24413e;
+}
+.ativa-admin :is(a, button), .aa-title, .aa-title span, .aa-links, .aa-fields, .aa-input, .aa-status {
+  display: flex; align-items: center; gap: .55rem;
+}
+.aa-title { color: var(--mint); flex-wrap: wrap; }
+.aa-title h2 { color: white; font-size: 1.24rem; letter-spacing: -.03em; font-weight: 700; }
+.aa-title h2 { text-transform: uppercase; }
+.aa-title span { font-size: .8rem; font-weight: 600; margin-left: .4rem; overflow-wrap: anywhere; }
+.ativa-admin p { color: #b6bfbe; font-size: .9rem; margin: .28rem 0; line-height: 1.5; }
+.aa-links { flex-wrap: wrap; gap: 0 1.5rem; margin: .35rem 0 -.55rem; }
+.ativa-admin :is(button,a) {
+  min-height: 44px; font-size: .86rem; font-weight: 600; justify-content: center;
+  transition: color .2s, background .2s, transform .2s; cursor: pointer;
+}
+.ativa-admin :is(button,a):disabled { opacity: .5; cursor: default; }
+.ativa-admin a, .aa-feedback, .aa-status :is(b,strong) { color: var(--mint); }
+.ativa-admin :is(button:enabled,a):hover { color: #fff; transform: translateY(-1px); }
+.ativa-admin :is(button:enabled,a):active { transform: scale(.98); }
+.ativa-admin .aa-primary {
+  background: var(--mint); color: #032721; font-weight: 700; border-radius: .7rem;
+  padding: .5rem 1.1rem; min-height: 48px; white-space: nowrap;
+}
+.ativa-admin .aa-primary:enabled:hover { background: #6ffff1; color: #041615; }
+.ativa-admin label { display: block; color: #d8e1df; font-size: .85rem; font-weight: 600; margin-bottom: .45rem; }
+.aa-links:empty { display: none; }
+.aa-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, .85fr) auto; align-items: end; gap: .8rem; }
+.aa-hint { display: block; color: var(--mint); text-transform: uppercase; font-size: .7rem; letter-spacing: .07em; font-weight: 700; margin-bottom: .18rem; }
+.ativa-admin .aa-preview { margin: .8rem 0 0; font-variant-numeric: tabular-nums; color: #e5edec; }
+.aa-preview strong { color: var(--mint); }
+.aa-custom { margin-top: .75rem; }
+.aa-input, .ativa-admin select {
+  border-radius: .7rem; border: 1px solid #404848; background-color: #080b0c; padding: 0 .85rem;
+  min-height: 48px; min-width: 0; flex: 1; color: #acbab9;
+}
+.ativa-admin input { color: #fff; width: 100%; outline: none; font-size: 1.1rem; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ativa-admin select { width: 100%; color: #fff; padding-right: 2rem; font-size: .98rem; font-weight: 600; outline: none; text-overflow: ellipsis; cursor: pointer; }
+.aa-input:focus-within, .ativa-admin select:focus { border-color: var(--mint); }
+.ativa-admin :is(button,a):focus-visible { outline: 2px solid var(--mint); outline-offset: 4px; }
+.aa-status, .aa-feedback { grid-column: 1 / -1; font-size: .9rem; }
+.aa-status { border-top: 1px solid #ffffff18; padding-top: 1rem; color: #dae4e3; gap: 1.5rem; }
+.aa-status > div { flex: 1; }
+.aa-status strong { float: right; }
+.aa-status progress { display: block; appearance: none; width: 100%; height: 5px; border-radius: 9px; overflow: hidden; margin-top: .65rem; }
+.aa-status progress::-webkit-progress-bar { background: #384241; }
+.aa-status progress::-webkit-progress-value { background: var(--mint); }
+.aa-status button { padding: 0 1rem; color: #ffb9b9; border: 1px solid #653c3c; border-radius: .6rem; }
+.ativa-admin .aa-error { color: #ffb2ac; }
+.ativa-admin .aa-error button { display: inline; text-decoration: underline; }
+@media (max-width: 1260px) {
+  .ativa-admin { grid-template-columns: minmax(0,1fr); padding: 1.2rem; }
+}
+@media (max-width: 880px) {
+  .aa-fields { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 620px) {
+  .aa-fields, .aa-status { grid-template-columns: minmax(0, 1fr); flex-direction: column; gap: .75rem; align-items: stretch; }
+  .aa-status strong { display: block; float: none; }
+  .aa-title h2 { font-size: 1rem; }
+}
